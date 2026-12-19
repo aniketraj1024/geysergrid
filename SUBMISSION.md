@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Repository | https://github.com/aniketraj1024/geysergrid |
-| Live API | `PASTE YOUR API URL` |
-| Dashboard | `PASTE YOUR AMPLIFY URL` |
+| Live API | https://puvjdnl2yh.execute-api.ap-south-1.amazonaws.com |
+| Dashboard | https://geysergrid-board.amplify.app |
 | Built by | Aniket Raj, IIT Guwahati — solo |
 
 ---
