@@ -1,0 +1,171 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  GeyserGrid - winter peak-load manager for a shared hostel circuit.
+  Everything here sits inside the AWS Free Tier for a demo-scale wing.
+
+Parameters:
+  WingId:
+    Type: String
+    Default: a-block
+  Rooms:
+    Type: Number
+    Default: 12
+  CapW:
+    Type: Number
+    Default: 7360
+    Description: >
+      Circuit capacity in watts. 230 V x 32 A = 7360 W, which carries
+      three 2000 W geysers. Change this to match your own distribution
+      board - a 16 A circuit is 3680 W and carries exactly one.
+  GeyserW:
+    Type: Number
+    Default: 2000
+  TankLitres:
+    Type: Number
+    Default: 15
+  AdminToken:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: >
+      Shared secret required by DELETE /wing. Leave empty to disable
+      the reset route entirely; set it with
+      --parameter-overrides AdminToken=something-long when you need to
+      reset the wing between demo takes.
+
+Globals:
+  Function:
+    # Lambda does not yet offer every CPython release. Bump this when a
+    # newer runtime is available; nothing in the code needs it.
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+    Architectures: [arm64]   # Graviton: cheaper per ms, same code.
+    Environment:
+      Variables:
+        GEYSERGRID_TABLE: !Ref ScheduleTable
+        WING_ID: !Ref WingId
+        ROOMS: !Ref Rooms
+        CAP_W: !Ref CapW
+        GEYSER_W: !Ref GeyserW
+        TANK_LITRES: !Ref TankLitres
+        WINDOW_START_HOUR: "6"
+        WINDOW_START_MINUTE: "30"
+        ADMIN_TOKEN: !Ref AdminToken
+
+Resources:
+  # One item per wing, keyed by pk = "WING#<wing_id>".
+  #
+  # Capacity is a property of the whole booking set, not of any single
+  # booking, so the whole schedule is one item and one unit of
+  # consistency. Every write is guarded by a condition on `version`,
+  # which is what stops two concurrent bookings from silently
+  # overwriting each other.
+  #
+  # On-demand billing: a demo wing does a few hundred requests a day,
+  # which is free-tier territory, and provisioned capacity would need
+  # tuning nobody has time for.
+  ScheduleTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: false
+
+  # CORS is handled in the Lambda, not here, and deliberately.
+  #
+  # When an HTTP API has CorsConfiguration set, API Gateway discards
+  # whatever CORS headers the integration returns and substitutes its
+  # own -- and its own do not cover the `null` origin a page loaded
+  # from file:// sends. The board is a single HTML file that should
+  # work when double-clicked, so the Lambda owns the headers and this
+  # stays empty.
+  Api:
+    Type: AWS::Serverless::HttpApi
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/api.handler
+      Description: Booking, check-in, and wing state.
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ScheduleTable
+      Events:
+        CreateWing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /wing, Method: POST }
+        GetWing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /wing, Method: GET }
+        ResetWing:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /wing, Method: DELETE }
+        CreateBooking:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /bookings, Method: POST }
+        RunTick:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /tick, Method: POST }
+        ConfirmBooking:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /bookings/{id}/confirm
+            Method: POST
+        CheckIn:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /bookings/{id}/checkin
+            Method: POST
+        # Catch-all: preflight OPTIONS and anything unmatched. Without
+        # it a preflight 404s before the Lambda can answer it, and the
+        # browser reports a CORS failure rather than a missing route.
+        Fallback:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: $default
+            Method: ANY
+
+  # Runs every minute: advances tank state, expires grace windows,
+  # recomputes which geysers should be heating.
+  #
+  # A one-shot EventBridge Scheduler trigger per booking would be
+  # cheaper and more precise, and is the production shape. Polling is
+  # the MVP: one failure mode instead of N, and every trigger has to be
+  # idempotent regardless, because some fire into a dead circuit during
+  # an outage and get replayed after it.
+  TickFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers/tick.handler
+      Description: Minute tick - state advance, grace expiry, replan.
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ScheduleTable
+      Events:
+        EveryMinute:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: "rate(1 minute)"
+            # Keep it off outside the morning window if you want to cut
+            # invocations: cron(0/1 6-10 * * ? *)
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the API.
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Value: !Ref ScheduleTable
+  ConcurrentGeysers:
+    Description: How many geysers the configured cap allows at once.
+    Value: !Sub "cap ${CapW} W / geyser ${GeyserW} W"

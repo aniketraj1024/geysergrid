@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeyserGrid — wing board</title>
+<style>
+  :root {
+    --surface-0: #0f0f0f;
+    --surface-1: #191919;
+    --surface-2: #232323;
+    --border:    #323232;
+    --text-1:    #efefef;
+    --text-2:    #9c9c9c;
+    --series-1:  #338ced;
+    --critical:  #eb6263;
+    --good:      #0aac23;
+    --warn:      #d28e05;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --surface-0: #f4f4f4;
+    --surface-1: #ffffff;
+    --surface-2: #f7f7f7;
+    --border:    #e0e0e0;
+    --text-1:    #191919;
+    --text-2:    #666666;
+    --series-1:  #257de0;
+    --critical:  #ec4647;
+    --good:      #008a17;
+    --warn:      #b07400;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--surface-0);
+    color: var(--text-1);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 20px 64px; }
+
+  header {
+    display: flex; align-items: baseline; gap: 14px;
+    flex-wrap: wrap; margin-bottom: 4px;
+  }
+  h1 { font-size: 19px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--text-2); font-size: 13px; }
+  .spacer { flex: 1; }
+
+  button {
+    font: inherit; font-size: 13px;
+    background: var(--surface-2); color: var(--text-1);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 12px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--text-2); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  button.danger  { color: var(--critical); }
+
+  input, select {
+    font: inherit; font-size: 13px;
+    background: var(--surface-1); color: var(--text-1);
+    border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px;
+  }
+  input:focus, select:focus { outline: 2px solid var(--series-1); outline-offset: -1px; }
+  label { display: block; font-size: 11px; color: var(--text-2);
+          text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-top: 14px;
+  }
+  .card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--text-2); margin: 0 0 12px; font-weight: 600;
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat { background: var(--surface-1); border: 1px solid var(--border);
+          border-radius: 12px; padding: 14px 16px; }
+  .stat .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums;
+             letter-spacing: -0.02em; }
+  .stat .k { font-size: 11px; color: var(--text-2); text-transform: uppercase;
+             letter-spacing: .06em; margin-top: 2px; }
+  .stat.alert .v { color: var(--critical); }
+
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
+  .room {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 9px 10px; position: relative; overflow: hidden;
+  }
+  .room .id { font-size: 11px; color: var(--text-2); font-family: var(--mono); }
+  .room .t  { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .room .who { font-size: 11px; color: var(--text-2); min-height: 16px;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room.heating { border-color: var(--series-1); }
+  .room.heating::after {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--series-1);
+  }
+  .room.hot .t { color: var(--good); }
+
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--text-2);
+    font-family: var(--mono);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); }
+  .dot.ok { background: var(--good); }
+  .dot.bad { background: var(--critical); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; color: var(--text-2); font-weight: 600;
+       text-transform: uppercase; letter-spacing: .06em;
+       padding: 0 10px 7px 0; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--border);
+       font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .state { font-family: var(--mono); font-size: 12px; }
+  .state.checked_in { color: var(--good); }
+  .state.released   { color: var(--critical); }
+  .state.cancelled  { color: var(--text-2); }
+
+  #out {
+    font-family: var(--mono); font-size: 12px; white-space: pre-wrap;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 11px; margin-top: 11px; min-height: 42px;
+    color: var(--text-2);
+  }
+  #out.ok  { color: var(--good); border-color: color-mix(in oklab, var(--good) 40%, var(--border)); }
+  #out.bad { color: var(--critical); border-color: color-mix(in oklab, var(--critical) 40%, var(--border)); }
+
+  svg { display: block; width: 100%; height: auto; }
+  .gridline { stroke: var(--border); stroke-width: 1; }
+  .axis-text { fill: var(--text-2); font-size: 10px; font-family: var(--mono); }
+  .cap-line { stroke: var(--critical); stroke-width: 2; stroke-dasharray: 5 4; }
+  .cap-text { fill: var(--critical); font-size: 10px; font-family: var(--mono); }
+  .now-line { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 3; }
+  .hit { fill: transparent; }
+  .hover-line { stroke: var(--text-1); stroke-width: 1; opacity: .5; }
+  .caption { color: var(--text-2); font-size: 12px; margin-top: 9px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>GeyserGrid</h1>
+    <span class="sub" id="wingName">—</span>
+    <span class="spacer"></span>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">not connected</span></span>
+    <button onclick="toggleTheme()">theme</button>
+  </header>
+  <div class="sub">Winter peak-load manager for a shared hostel circuit.</div>
+
+  <div class="card">
+    <h2>Connection</h2>
+    <div class="row">
+      <div style="flex:1 1 380px">
+        <label for="api">API base URL</label>
+        <input id="api" style="width:100%" placeholder="https://xxxx.execute-api.ap-south-1.amazonaws.com">
+      </div>
+      <div style="flex:0 1 220px">
+        <label for="token">Admin token (demo controls)</label>
+        <input id="token" type="password" style="width:100%" placeholder="optional">
+      </div>
+      <button class="primary" onclick="connect()">Connect</button>
+      <button onclick="refresh()">Refresh</button>
+    </div>
+  </div>
+
+  <div class="stats" style="margin-top:14px">
+    <div class="stat"><div class="v" id="sLoad">—</div><div class="k">Current load</div></div>
+    <div class="stat"><div class="v" id="sCap">—</div><div class="k">Circuit cap</div></div>
+    <div class="stat"><div class="v" id="sConc">—</div><div class="k">Geysers at once</div></div>
+    <div class="stat"><div class="v" id="sNow">—</div><div class="k">Wing clock</div></div>
+    <div class="stat" id="sMissCard"><div class="v" id="sMiss">—</div><div class="k">Deadlines missed</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Forecast power draw against the circuit cap</h2>
+    <div id="chart"></div>
+    <div class="caption" id="chartCap">—</div>
+  </div>
+
+  <div class="card">
+    <h2>Rooms</h2>
+    <div class="rooms" id="rooms"></div>
+  </div>
+
+  <div class="card">
+    <h2>Book a slot</h2>
+    <div class="row">
+      <div><label for="bUser">Name</label><input id="bUser" value="aniket" size="12"></div>
+      <div><label for="bRoom">Room</label><select id="bRoom"></select></div>
+      <div><label for="bAt">Time</label><input id="bAt" value="07:30" size="6"></div>
+      <button class="primary" onclick="book()">Request slot</button>
+      <button onclick="checkIn()">Simulate check-in</button>
+    </div>
+    <div id="out">Connect to a wing to begin.</div>
+  </div>
+
+  <div class="card">
+    <h2>Bookings</h2>
+    <table>
+      <thead><tr><th>Who</th><th>Room</th><th>Slot</th><th>State</th><th>Checked in</th></tr></thead>
+      <tbody id="bookings"><tr><td colspan="5" style="color:var(--text-2)">—</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Demo controls</h2>
+    <div class="row">
+      <div><label for="dMin">Wing minute</label><input id="dMin" type="number" value="0" min="0" max="255" size="5"></div>
+      <button onclick="stepTo()">Set clock</button>
+      <button onclick="stepBy(5)">+5 min</button>
+      <button onclick="playMorning()" id="playBtn">Play morning</button>
+      <button class="danger" onclick="resetWing()">Reset wing</button>
+    </div>
+    <div class="caption">
+      The rush is at 07:30 and nobody records a demo at 07:30, so these drive
+      the wing clock by hand. Minute 0 is 06:30. Requires the admin token.
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* Everything that reaches innerHTML goes through this first.
+   Names come from a free-text field on an openly reachable API, so a
+   booking under the name <img src=x onerror=...> would otherwise run
+   in the browser of everyone looking at the board -- including yours,
+   with the admin token in reach. */
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+let WING = null, PLAYING = false;
+
+/* ---------- persistence of the two config fields ---------- */
+/* The API URL is not a secret and is convenient to keep. The admin
+   token is a secret, so it lives in sessionStorage: gone when the tab
+   closes, and never sitting in a store that outlives the demo. */
+try {
+  $('api').value   = localStorage.getItem('gg.api')     || '';
+  $('token').value = sessionStorage.getItem('gg.token') || '';
+} catch (e) { /* storage can be unavailable; the fields still work */ }
+
+function api()   { return $('api').value.trim().replace(/\/+$/, ''); }
+function token() { return $('token').value.trim(); }
+
+function say(msg, kind) {
+  $('out').textContent = msg;
+  $('out').className = kind || '';
+}
+
+async function call(method, path, body, withToken) {
+  const headers = {};
+  if (body) headers['content-type'] = 'application/json';
+  if (withToken) headers['x-admin-token'] = token();
+  const res = await fetch(api() + path, {
+    method, headers, body: body ? JSON.stringify(body) : undefined
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = {}; }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function conn(ok, text) {
+  $('connDot').className = 'dot ' + (ok ? 'ok' : 'bad');
+  $('connText').textContent = text;
+}
+
+/* ---------- actions ---------- */
+
+async function connect() {
+  try {
+    localStorage.setItem('gg.api', api());
+    sessionStorage.setItem('gg.token', token());
+  } catch (e) {}
+  if (!api()) { say('Enter the API base URL first.', 'bad'); return; }
+  const made = await call('POST', '/wing');
+  if (made.ok && made.data.created) say('Wing created.', 'ok');
+  await refresh();
+}
+
+async function refresh() {
+  if (!api()) return;
+  try {
+    const r = await call('GET', '/wing');
+    if (!r.ok) { conn(false, 'error ' + r.status); say(JSON.stringify(r.data), 'bad'); return; }
+    WING = r.data;
+    conn(true, 'connected');
+    render();
+  } catch (e) {
+    conn(false, 'unreachable');
+    say('Could not reach the API. Check the URL.', 'bad');
+  }
+}
+
+async function book() {
+  const body = { user: $('bUser').value.trim(), room: $('bRoom').value, at: $('bAt').value.trim() };
+  const r = await call('POST', '/bookings', body);
+  if (r.ok) {
+    say('ACCEPTED  ' + r.data.booking_id + '  at ' + r.data.at, 'ok');
+  } else if (r.data && r.data.nearest_feasible) {
+    say('REFUSED   ' + r.data.reason + '\nrequested ' + r.data.requested +
+        '  ->  nearest feasible ' + r.data.nearest_feasible, 'bad');
+  } else {
+    say('REFUSED   ' + (r.data.reason || r.data.error || r.status), 'bad');
+  }
+  await refresh();
+}
+
+async function checkIn() {
+  if (!WING || !WING.bookings.length) { say('Nothing booked yet.', 'bad'); return; }
+  const room = $('bRoom').value;
+  const b = WING.bookings.find(x => x.room === room && x.state !== 'released');
+  if (!b) { say('No live booking for ' + room + '.', 'bad'); return; }
+  const r = await call('POST', '/bookings/' + encodeURIComponent(b.id) + '/checkin');
+  say(r.ok ? 'CHECKED IN  ' + b.id + '  at ' + r.data.at
+           : 'REFUSED   ' + (r.data.error || r.status), r.ok ? 'ok' : 'bad');
+  await refresh();
+}
+
+async function tickTo(minute) {
+  const r = await call('POST', '/tick', { now_minute: minute }, true);
+  if (!r.ok) { say('Tick refused: ' + (r.data.error || r.status), 'bad'); return false; }
+  return true;
+}
+
+async function stepTo() {
+  const m = parseInt($('dMin').value, 10) || 0;
+  if (await tickTo(m)) await refresh();
+}
+
+async function stepBy(n) {
+  $('dMin').value = (parseInt($('dMin').value, 10) || 0) + n;
+  await stepTo();
+}
+
+async function playMorning() {
+  if (PLAYING) { PLAYING = false; return; }
+  PLAYING = true;
+  $('playBtn').textContent = 'Stop';
+  for (let m = parseInt($('dMin').value, 10) || 0; m <= 150 && PLAYING; m += 2) {
+    $('dMin').value = m;
+    if (!await tickTo(m)) break;
+    await refresh();
+    await new Promise(r => setTimeout(r, 160));
+  }
+  PLAYING = false;
+  $('playBtn').textContent = 'Play morning';
+}
+
+async function resetWing() {
+  const d = await call('DELETE', '/wing', null, true);
+  if (!d.ok) { say('Reset refused: ' + (d.data.error || d.status), 'bad'); return; }
+  await call('POST', '/wing');
+  $('dMin').value = 0;
+  say('Wing reset.', 'ok');
+  await refresh();
+}
+
+function toggleTheme() {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+  if (WING) render();
+}
+
+/* ---------- rendering ---------- */
+
+function fmtW(w) { return w >= 1000 ? (w / 1000).toFixed(1) + ' kW' : Math.round(w) + ' W'; }
+
+function render() {
+  const w = WING;
+  $('wingName').textContent = w.wing + ' · ' + w.rooms.length + ' rooms';
+
+  const trace = w.power_trace_w || [];
+  const rel0 = w.now_minute - (w.forecast_from_minute || 0);
+  const idx = Math.max(0, Math.min(rel0, trace.length - 1));
+  const load = trace.length ? trace[idx] : 0;
+
+  $('sLoad').textContent = fmtW(load);
+  $('sCap').textContent  = fmtW(w.cap_w);
+  $('sConc').textContent = Math.floor(w.cap_w / 2000);
+  $('sNow').textContent  = w.now;
+  $('sMiss').textContent = (w.missed_deadlines || []).length;
+  $('sMissCard').className = 'stat' + ((w.missed_deadlines || []).length ? ' alert' : '');
+
+  // rooms
+  const heatingNow = new Set();
+  const bookedBy = {};
+  (w.bookings || []).forEach(b => {
+    if (b.state !== 'released' && b.state !== 'cancelled') {
+      bookedBy[b.room] = esc(b.user) + ' ' + esc(b.at);
+    }
+  });
+  $('rooms').innerHTML = w.rooms.map(r => {
+    const hot = r.temp_c >= r.setpoint_c - 1;
+    return `<div class="room ${hot ? 'hot' : ''}">
+      <div class="id">${esc(r.id)}</div>
+      <div class="t">${Number(r.temp_c).toFixed(1)}°</div>
+      <div class="who">${bookedBy[r.id] || ''}</div>
+    </div>`;
+  }).join('');
+
+  // room dropdown, preserving selection
+  const sel = $('bRoom');
+  if (sel.options.length !== w.rooms.length) {
+    const keep = sel.value;
+    sel.innerHTML = w.rooms.map(r => `<option>${esc(r.id)}</option>`).join('');
+    if (keep) sel.value = keep;
+  }
+
+  // bookings table
+  const rows = (w.bookings || []).map(b => `<tr>
+      <td>${esc(b.user)}</td><td>${esc(b.room)}</td><td>${esc(b.at)}</td>
+      <td class="state ${esc(b.state)}">${esc(b.state)}</td>
+      <td>${esc(b.checked_in_at || '—')}</td></tr>`).join('');
+  $('bookings').innerHTML = rows ||
+    '<tr><td colspan="5" style="color:var(--text-2)">no bookings</td></tr>';
+
+  drawChart(trace, w);
+}
+
+function drawChart(trace, w) {
+  const W = 1100, H = 260, L = 54, R = 16, T = 14, B = 28;
+  const pw = W - L - R, ph = H - T - B;
+  const cap = w.cap_w;
+  const yMax = Math.max(cap * 1.12, ...trace, 1);
+  const from = w.forecast_from_minute || 0;
+  const n = trace.length;
+
+  const x = i => L + (n <= 1 ? 0 : (i / (n - 1)) * pw);
+  const y = v => T + ph - (v / yMax) * ph;
+
+  // Area under the trace. One series, so no legend: the cap line is a
+  // threshold, not a second series, and it is labelled where it sits.
+  let area = `M ${x(0)} ${y(0)}`;
+  for (let i = 0; i < n; i++) area += ` L ${x(i)} ${y(trace[i])}`;
+  area += ` L ${x(n - 1)} ${y(0)} Z`;
+
+  let line = '';
+  for (let i = 0; i < n; i++) line += (i ? ' L ' : 'M ') + x(i) + ' ' + y(trace[i]);
+
+  // y gridlines at sensible kW steps
+  const step = yMax > 8000 ? 2000 : 1000;
+  let grid = '';
+  for (let v = 0; v <= yMax; v += step) {
+    grid += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`;
+    grid += `<text class="axis-text" x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end">${v / 1000} kW</text>`;
+  }
+
+  // x labels every 30 wing-minutes
+  let xlab = '';
+  for (let i = 0; i < n; i += 30) {
+    const total = 6 * 60 + 30 + from + i;
+    const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+    const mm = String(total % 60).padStart(2, '0');
+    xlab += `<text class="axis-text" x="${x(i)}" y="${H - 9}" text-anchor="middle">${hh}:${mm}</text>`;
+  }
+
+  // Only mark "now" when the clock is actually inside the plotted
+  // window; otherwise it pins to an edge and reads as a real event.
+  const rel = w.now_minute - from;
+  const nowI = rel >= 0 && rel < n ? rel : null;
+
+  $('chart').innerHTML = `
+  <svg viewBox="0 0 ${W} ${H}" role="img"
+       aria-label="Forecast power draw against the ${fmtW(cap)} circuit cap">
+    ${grid}
+    ${xlab}
+    <path d="${area}" fill="var(--series-1)" opacity="0.18"/>
+    <path d="${line}" fill="none" stroke="var(--series-1)" stroke-width="2"
+          stroke-linejoin="round"/>
+    <line class="cap-line" x1="${L}" x2="${W - R}" y1="${y(cap)}" y2="${y(cap)}"/>
+    <text class="cap-text" x="${W - R}" y="${y(cap) - 6}" text-anchor="end">cap ${fmtW(cap)}</text>
+    ${nowI === null ? '' : `
+      <line class="now-line" x1="${x(nowI)}" x2="${x(nowI)}" y1="${T}" y2="${T + ph}"/>
+      <text class="axis-text" x="${x(nowI) + 4}" y="${T + 10}">now</text>`}
+    <rect class="hit" x="${L}" y="${T}" width="${pw}" height="${ph}"
+          onmousemove="hoverChart(event, ${n}, ${L}, ${pw})"
+          onmouseleave="document.getElementById('chartCap').textContent = chartSummary()"/>
+    <g id="hoverG"></g>
+  </svg>`;
+  $('chartCap').textContent = chartSummary();
+}
+
+function chartSummary() {
+  if (!WING) return '—';
+  const t = WING.power_trace_w || [];
+  const peak = t.length ? Math.max(...t) : 0;
+  const ok = WING.cap_respected;
+  return `Peak ${fmtW(peak)} of ${fmtW(WING.cap_w)} cap · ` +
+         (ok ? 'cap respected' : 'CAP BREACHED') +
+         ` · ${WING.energy_kwh} kWh · forecast from ${WING.forecast_from || WING.now}`;
+}
+
+function hoverChart(ev, n, L, pw) {
+  const svg = ev.target.ownerSVGElement;
+  const pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const i = Math.round(((loc.x - L) / pw) * (n - 1));
+  if (i < 0 || i >= n || !WING) return;
+  const watts = WING.power_trace_w[i];
+  const from = WING.forecast_from_minute || 0;
+  const total = 6 * 60 + 30 + from + i;
+  const hh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  const running = Math.round(watts / 2000);
+  $('chartCap').textContent =
+    `${hh}:${mm} — ${fmtW(watts)}, ${running} geyser${running === 1 ? '' : 's'} heating`;
+  const x = L + (i / (n - 1)) * pw;
+  document.getElementById('hoverG').innerHTML =
+    `<line class="hover-line" x1="${x}" x2="${x}" y1="14" y2="232"/>`;
+}
+
+if (api()) refresh();
+setInterval(() => { if (!PLAYING && api()) refresh(); }, 15000);
+</script>
+</body>
+</html>

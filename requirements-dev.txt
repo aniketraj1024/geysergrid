@@ -1,0 +1,12 @@
+# Development and test dependencies.
+#
+# Kept apart from requirements.txt on purpose: that file is the Lambda
+# deployment manifest, and shipping moto and pytest into the function
+# package would add tens of megabytes of test machinery to something
+# that only needs boto3 at runtime.
+#
+#   py -m pip install -r requirements-dev.txt
+#   py -m pytest -q
+-r requirements.txt
+pytest>=8.0
+moto>=5.0
