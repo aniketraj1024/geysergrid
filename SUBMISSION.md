@@ -235,6 +235,32 @@ door.
 
 ---
 
+## AI tools used
+
+Required disclosure.
+
+**Claude (Anthropic)** was used throughout, for implementation,
+debugging and review. It wrote most of the code in this repository,
+including the thermal model, the scheduler, the DynamoDB layer, the
+Lambda handlers and the dashboard.
+
+What that leaves as mine: choosing the problem and arguing it down
+from three weaker ideas, the circuit and tank figures, every design
+decision about scope, the AWS account and deployment, running the
+verification passes, and the bugs found by testing the thing rather
+than reading it — the stalled clock, the frozen tank temperatures, the
+preflight that blocked the admin header.
+
+Several bugs were found by review and fixed in response: the circuit
+arithmetic was wrong in the first draft, the minute tick released
+every booking once the scheduling window closed, interruptible
+hysteresis had no latch, and no-show bookings were draining their
+tanks in persisted state.
+
+No other AI coding tools were used.
+
+---
+
 ## Where it goes next
 
 The engine is not really about geysers. It is a scheduler for any
